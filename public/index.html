@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nhắn tin</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{font:16px/1.5 system-ui,sans-serif;background:#eef4f3;color:#102a2c;height:100dvh}
+main,#login{display:flex;flex-direction:column;gap:10px;height:100%;max-width:700px;margin:auto;padding:12px}
+#login{justify-content:center;max-width:340px}
+[hidden]{display:none!important}
+input,button{font:inherit;padding:10px 14px;border-radius:20px;border:1px solid #cfdfdd}
+button{background:#0b6e69;color:#fff;border:0}
+#list{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px}
+.msg{align-self:flex-start;max-width:80%;background:#fff;padding:6px 12px;border-radius:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.me{align-self:flex-end;background:#cdeeea}
+small,#status,#online{color:#557073;font-size:13px}
+form.send{display:flex;gap:8px}.send input{flex:1;min-width:0}
+</style>
+</head>
+<body>
+<form id="login">
+  <h2>Nhắn tin</h2>
+  <input id="name" placeholder="Tên của bạn" maxlength="30" required>
+  <input id="pass" type="password" placeholder="Mật khẩu phòng (nếu có)">
+  <button>Vào phòng</button>
+  <p id="error" role="alert"></p>
+</form>
+<main id="chat" hidden>
+  <div id="online"></div>
+  <div id="list"></div>
+  <div id="status" role="status"></div>
+  <form class="send" id="form"><input id="text" placeholder="Nhập tin nhắn" maxlength="1000" autocomplete="off"><button>Gửi</button></form>
+</main>
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const $ = id => document.getElementById(id), socket = io();
+let me = null;
+function add(m) {
+  const box = document.createElement("div"), info = document.createElement("small"), body = document.createElement("div");
+  box.className = "msg" + (m.name === me.name ? " me" : "");
+  info.textContent = m.name + ", " + new Date(m.time).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
+  body.textContent = m.text;
+  box.append(info, body); $("list").append(box); $("list").scrollTop = $("list").scrollHeight;
+}
+function join(data) {
+  socket.emit("join", data, r => {
+    if (r.error) { $("error").textContent = r.error; $("login").hidden = false; $("chat").hidden = true; return; }
+    me = data; $("login").hidden = true; $("chat").hidden = false; $("status").textContent = "";
+    $("list").replaceChildren(); r.history.forEach(add);
+  });
+}
+$("login").onsubmit = e => { e.preventDefault(); join({ name: $("name").value.trim(), pass: $("pass").value }); };
+$("form").onsubmit = e => {
+  e.preventDefault();
+  const text = $("text").value.trim();
+  if (!text || !socket.connected) return;
+  socket.emit("msg", text); $("text").value = "";
+};
+socket.on("msg", m => me && add(m));
+socket.on("online", names => $("online").textContent = "Đang online: " + names.join(", "));
+socket.on("disconnect", () => $("status").textContent = "Mất kết nối, đang thử lại…");
+socket.on("connect", () => me && join(me));
+</script>
+</body>
+</html>
