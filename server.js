@@ -7,7 +7,8 @@ const app = express();
 const server = http.createServer(app);
 const io = new Server(server, { maxHttpBufferSize: 10000 });
 const PASS = process.env.MATKHAU || ""; // để trống = ai có link cũng vào được
-const history = [];                      // 200 tin gần nhất, mất khi server khởi động lại
+const MAX_MESSAGES = 5000;
+const history = [];
 
 app.use(express.static(path.join(__dirname, "public")));
 const online = () => io.emit("online", [...io.sockets.sockets.values()].map(s => s.data.name).filter(Boolean));
@@ -30,7 +31,11 @@ io.on("connection", socket => {
     socket.data.last = Date.now();
     const m = { name: socket.data.name, text, time: Date.now() };
     history.push(m);
-    if (history.length > 200) history.shift();
+    history.push(m);
+
+if (history.length > MAX_MESSAGES) {
+  history.shift();
+}
     io.to("chat").emit("msg", m);
   });
   socket.on("disconnect", online);
